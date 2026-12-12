@@ -231,76 +231,20 @@ def save_calendar_to_cache(calendar_data: List, year: int, calendar_type: str = 
 
 
 def extract_readings(day_data) -> Optional[MassProper]:
-    """Extract mass proper and readings from day data"""
-    try:
-        mass_data = getattr(day_data, 'mass', None)
-        if not mass_data:
-            return None
-
-        # Initialize readings
-        mass_proper = MassProper()
-
-        # Extract basic parts with safe string conversion
-        mass_proper.introit = str(getattr(mass_data, 'introit', '')) if getattr(mass_data, 'introit', None) else None
-        mass_proper.gradual = str(getattr(mass_data, 'gradual', '')) if getattr(mass_data, 'gradual', None) else None
-        mass_proper.offertory = str(getattr(mass_data, 'offertory', '')) if getattr(mass_data, 'offertory', None) else None
-        mass_proper.secret = str(getattr(mass_data, 'secret', '')) if getattr(mass_data, 'secret', None) else None
-        mass_proper.communion = str(getattr(mass_data, 'communion', '')) if getattr(mass_data, 'communion', None) else None
-        mass_proper.postcommunion = str(getattr(mass_data, 'postcommunion', '')) if getattr(mass_data, 'postcommunion', None) else None
-        mass_proper.collect = str(getattr(mass_data, 'collect', '')) if getattr(mass_data, 'collect', None) else None
-
-        # Extract epistle
-        try:
-            epistle_data = getattr(mass_data, 'epistle', None)
-            if epistle_data:
-                mass_proper.epistle = Reading(
-                    reference=str(getattr(epistle_data, 'reference', '')) if getattr(epistle_data, 'reference', None) else None,
-                    text=str(getattr(epistle_data, 'text', '')) if getattr(epistle_data, 'text', None) else None,
-                    type='epistle'
-                )
-        except Exception as e:
-            print(f"Error extracting epistle: {e}")
-
-        # Extract gospel
-        try:
-            gospel_data = getattr(mass_data, 'gospel', None)
-            if gospel_data:
-                mass_proper.gospel = Reading(
-                    reference=str(getattr(gospel_data, 'reference', '')) if getattr(gospel_data, 'reference', None) else None,
-                    text=str(getattr(gospel_data, 'text', '')) if getattr(gospel_data, 'text', None) else None,
-                    type='gospel'
-                )
-        except Exception as e:
-            print(f"Error extracting gospel: {e}")
-
-        return mass_proper
-    except Exception as e:
-        print(f"Error extracting readings: {e}")
+    """Extract the mass proper (ordotools only supplies the introit)"""
+    mass = day_data.mass_properties
+    if not mass:
         return None
+    # Days with several Masses (e.g. Christmas) nest them by name; use the first
+    first = next(iter(mass.values()))
+    if isinstance(first, dict):
+        mass = first
+    return MassProper(introit=mass.get("introit"))
 
 
 def extract_commemorations(day_data) -> List[Commemoration]:
     """Extract commemorations from day data"""
-    commemorations = []
-
-    # Check for commemorations (_com_1, _com_2, _com_3)
-    for i in range(1, 4):
-        com_attr = f'_com_{i}'
-        try:
-            com_data = getattr(day_data, com_attr, None)
-            if com_data and hasattr(com_data, 'name') and com_data.name:
-                commemoration = Commemoration(
-                    name=str(com_data.name) if com_data.name else None,
-                    rank=str(getattr(com_data, 'rank_v', '')) if getattr(com_data, 'rank_v', None) else None,
-                    color=str(getattr(com_data, 'color', '')) if getattr(com_data, 'color', None) else None,
-                    notes=str(getattr(com_data, 'notes', '')) if getattr(com_data, 'notes', None) else None
-                )
-                commemorations.append(commemoration)
-        except Exception as e:
-            print(f"Error extracting commemoration {i}: {e}")
-            continue
-
-    return commemorations
+    return [Commemoration(name=c.name) for c in day_data.commemorations if c.name]
 
 
 def get_calendar(year: int, calendar_type: str = "roman", locale: str = "la") -> List:
@@ -401,7 +345,7 @@ def get_ordo_for_date(target_date: date, calendar_type: str = "roman", locale: s
 
         # Determine liturgical properties
         is_sunday = target_date.weekday() == 6  # Sunday is 6 in Python
-        feast_rank = str(getattr(day_data, 'rank_v', '')) if getattr(day_data, 'rank_v', None) else None
+        feast_rank = day_data.rank_verbose or None
         is_holy_day = feast_rank and feast_rank.lower() in ['duplex', 'totum duplex', 'feast'] if feast_rank else False
 
         # Create comprehensive ordo day
@@ -409,7 +353,7 @@ def get_ordo_for_date(target_date: date, calendar_type: str = "roman", locale: s
             date=target_date,
 
             # Primary feast information
-            feast_name=str(getattr(day_data, '_name', '')) if getattr(day_data, '_name', None) else None,
+            feast_name=day_data.name or None,
             feast_rank=feast_rank,
             feast_id=str(getattr(day_data, 'id', '')) if getattr(day_data, 'id', None) is not None else None,
 
@@ -424,7 +368,7 @@ def get_ordo_for_date(target_date: date, calendar_type: str = "roman", locale: s
 
             # Mass information
             mass_proper=mass_proper,
-            readings=serialize_object_safely(getattr(day_data, 'mass', None)),
+            readings=day_data.mass_properties,
 
             # Additional properties
             is_sunday=is_sunday,
@@ -433,7 +377,7 @@ def get_ordo_for_date(target_date: date, calendar_type: str = "roman", locale: s
             is_ember_day=False,  # Would need to be determined from rules
 
             # Debug information
-            notes=f"ID: {getattr(day_data, 'id', 'Unknown')}, Rank: {getattr(day_data, 'rank_v', 'Unknown')}",
+            notes=f"ID: {getattr(day_data, 'id', 'Unknown')}, Rank: {day_data.rank_verbose}",
             raw_data=serialize_object_safely(day_data)
         )
 

@@ -14,7 +14,7 @@ sys.path.insert(0, current_dir)
 
 # Import your FastAPI app from api.py in the same directory
 try:
-    from api import app, get_ordo_data_for_date, ORDOTOOLS_AVAILABLE
+    from api import app, get_ordo_for_date, ORDOTOOLS_AVAILABLE
     print("✅ Successfully imported from api.py")
 except ImportError as e:
     print(f"❌ Could not import from api.py: {e}")
@@ -25,13 +25,13 @@ except ImportError as e:
     try:
         import api as api_module
         app = api_module.app
-        get_ordo_data_for_date = api_module.get_ordo_data_for_date
+        get_ordo_for_date = api_module.get_ordo_for_date
         ORDOTOOLS_AVAILABLE = api_module.ORDOTOOLS_AVAILABLE
         print("✅ Successfully imported using 'import api'")
     except ImportError:
         # Last resort - try main.py
         try:
-            from main import app, get_ordo_data_for_date, ORDOTOOLS_AVAILABLE
+            from main import app, get_ordo_for_date, ORDOTOOLS_AVAILABLE
             print("✅ Successfully imported from main.py as fallback")
         except ImportError:
             print("❌ Could not import FastAPI app from any source")
@@ -421,7 +421,7 @@ class TestOrdotoolsIntegration:
     def test_get_ordo_data_function(self):
         """Test the core ordo data function directly"""
         test_date = date(2024, 12, 25)
-        ordo_data = get_ordo_data_for_date(test_date)
+        ordo_data = get_ordo_for_date(test_date)
         
         assert ordo_data.date == test_date
         assert ordo_data.liturgical_season is not None
@@ -429,6 +429,13 @@ class TestOrdotoolsIntegration:
         
         # Check data types
         assert isinstance(ordo_data.commemorations, list)
+
+    def test_ordotools_fields_mapped(self):
+        """Library data reaches the response (guards against renamed attributes)"""
+        day = get_ordo_for_date(date(2024, 12, 25))
+        assert day.feast_name == "Nativitas DNJC"
+        assert day.feast_rank and day.mass_proper.introit
+        assert get_ordo_for_date(date(2026, 12, 12)).commemorations
 
 class TestErrorHandling:
     """Test error handling and edge cases"""
