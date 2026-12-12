@@ -8,52 +8,8 @@ import os
 import shutil
 from pathlib import Path
 import pickle
+from importlib.metadata import version
 
-
-def get_ordotools_version():
-    try:
-        import ordotools
-    except ImportError:
-        return None
-
-    if hasattr(ordotools, '__version__'):
-        return ordotools.__version__
-
-    try:
-        import pkg_resources
-        return pkg_resources.get_distribution('ordotools').version
-    except:
-        pass
-
-    try:
-        import subprocess
-        module_path = ordotools.__file__
-        if module_path:
-            module_dir = Path(module_path).parent.parent
-            if (module_dir / '.git').exists():
-                result = subprocess.run(
-                    ['git', 'rev-parse', '--short', 'HEAD'],
-                    cwd=module_dir,
-                    capture_output=True,
-                    text=True,
-                    timeout=5
-                )
-                if result.returncode == 0:
-                    return f"git-{result.stdout.strip()}"
-    except:
-        pass
-
-    # Try to get last modified time of the module as a fallback
-    try:
-        module_path = ordotools.__file__
-        if module_path:
-            stat = Path(module_path).stat()
-            return f"mod-{int(stat.st_mtime)}"
-    except:
-        pass
-
-    # Fallback to timestamp
-    return f"unknown-{int(datetime.now().timestamp())}"
 
 # Import ordotools
 
@@ -62,7 +18,7 @@ print("info")
 try:
     from ordotools import LiturgicalCalendar
     ORDOTOOLS_AVAILABLE = True
-    ORDOTOOLS_VERSION = get_ordotools_version()
+    ORDOTOOLS_VERSION = version("ordotools")
 except ImportError as e:
     print(f"CRITICAL ERROR IMPORTING ORDO: {e}")
     # Also print what *is* inside ordotools to debug structure
